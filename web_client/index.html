@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luffy AI 🏴‍☠️ (Project Nova)</title>
+    <style>
+        /* Pirate Theme */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-top: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .chat-container {
+            flex: 1;
+            width: 90%;
+            max-width: 600px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 20px;
+            margin: 20px;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 18px;
+            border-radius: 18px;
+            font-size: 1rem;
+            line-height: 1.4;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            background: rgba(255, 255, 255, 0.2);
+            border-bottom-right-radius: 2px;
+            color: #fff;
+        }
+
+        .assistant-message {
+            align-self: flex-start;
+            background: rgba(0, 0, 0, 0.6);
+            border-bottom-left-radius: 2px;
+            color: #fff;
+            border: 1px solid #FFD700; /* Gold border for Pirate King */
+        }
+
+        .controls {
+            width: 90%;
+            max-width: 600px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            border-radius: 25px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 1rem;
+            outline: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button {
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        #send-btn {
+            background: #4CAF50; /* Green */
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        #mic-btn {
+            background: #ff4500; /* Luffy Red */
+            color: white;
+            font-size: 1.5rem;
+        }
+        
+        #mic-btn.recording {
+            background: #ff0000;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(255, 0, 0, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .status {
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 5px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Luffy AI 🏴‍☠️</h1>
+    <div id="status" class="status">Ready for adventure!</div>
+
+    <div class="chat-container" id="chat-box">
+        <div class="message assistant-message">
+            Yo! I'm Monkey D. Luffy! I'm gonna be King of the Pirates! What adventure are we going on today? Shishishi! 🍖
+        </div>
+    </div>
+
+    <div class="controls">
+        <input type="text" id="text-input" placeholder="Type a message to your captain..." onkeypress="handleKeyPress(event)">
+        <button id="send-btn" onclick="sendMessage()">➤</button>
+        <button id="mic-btn" onclick="toggleRecording()">🎤</button>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/api/v1'; // Adjust if backend runs elsewhere
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        const chatBox = document.getElementById('chat-box');
+        const statusEl = document.getElementById('status');
+        const micBtn = document.getElementById('mic-btn');
+
+        // --- Core Chat Functions ---
+
+        function addMessage(text, isUser) {
+            const div = document.createElement('div');
+            div.className = `message ${isUser ? 'user-message' : 'assistant-message'}`;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('text-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            addMessage(text, true);
+            input.value = '';
+            statusEl.textContent = 'Thinking...';
+
+            try {
+                const response = await fetch(`${API_URL}/process`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ transcript: text })
+                });
+
+                if (!response.ok) throw new Error('Network response was not ok');
+
+                const data = await response.json();
+                addMessage(data.assistant_reply || "I'm hungry! (No reply)", false);
+                statusEl.textContent = 'Reply received!';
+                
+                // If the response has an intent (like 'play_music'), handle it here
+                if(data.intent && data.intent !== 'none') {
+                    console.log(`Intent detected: ${data.intent}`, data.parameters);
+                    statusEl.textContent = `Action: ${data.intent}`;
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                addMessage("My brain hurts... (Error connecting to backend)", false);
+                statusEl.textContent = 'Error!';
+            }
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        // --- Audio Recording Logic ---
+
+        async function toggleRecording() {
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.ondataavailable = event => {
+                        audioChunks.push(event.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/mp3' }); // Check format support
+                        await sendAudio(audioBlob);
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording');
+                    statusEl.textContent = 'Recording... speak now!';
+                } catch (err) {
+                    console.error("Error accessing microphone:", err);
+                    alert("Could not access microphone. Ensure you allowed permissions.");
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                statusEl.textContent = 'Processing audio...';
+            }
+        }
+
+        async function sendAudio(audioBlob) {
+            const formData = new FormData();
+            // Backend expects 'audio' field
+            formData.append("audio", audioBlob, "voice_command.mp3");
+
+            addMessage("🎤 Voice Command sent...", true);
+
+            try {
+                const response = await fetch(`${API_URL}/process/audio`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Server Error: ${errorText}`);
+                }
+
+                const data = await response.json();
+                addMessage(data.assistant_reply, false);
+                statusEl.textContent = 'Voice processed!';
+
+            } catch (error) {
+                console.error('Audio Upload Error:', error);
+                addMessage(`(Cough) Something went wrong with my ears! ${error.message}`, false);
+                statusEl.textContent = 'Error sending audio.';
+            }
+        }
+    </script>
+</body>
+</html>

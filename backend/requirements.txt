@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+redis
+qdrant-client
+google-generativeai
+elevenlabs
+pydantic
+pydantic-settings
+python-dotenv
+httpx
+sentence-transformers
+uvloop
+python-multipart
+requests
